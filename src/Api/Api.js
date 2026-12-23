@@ -1,10 +1,12 @@
 import axios from "axios";
 
 export const BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "https://food-dev-backend-ulvl.onrender.com"
+  import.meta.env.VITE_API_BASE_URL || "https://restaurant-backend-26lz.onrender.com"
 ).replace(/\/+$/, "");
 
-export const API_BASE_URL = `${BASE_URL}/api`;
+export const API_BASE_URL = BASE_URL.endsWith("/api")
+  ? BASE_URL
+  : `${BASE_URL}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,

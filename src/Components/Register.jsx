@@ -14,6 +14,7 @@ const Register = () => {
   });
 
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // handle input change
   const handleChange = (e) => {
@@ -23,26 +24,75 @@ const Register = () => {
     });
   };
 
+  const extractErrorMessage = (error) => {
+    if (!error?.response) {
+      return "Unable to reach the server. Please check your internet connection or try again shortly.";
+    }
+    const errData = error.response.data;
+    if (typeof errData === "string" && errData.trim()) {
+      return errData;
+    }
+    if (errData && typeof errData === "object") {
+      const priorityFields = [
+        "email",
+        "full_name",
+        "contact",
+        "password",
+        "non_field_errors",
+        "detail",
+        "error",
+        "message",
+      ];
+      for (const field of priorityFields) {
+        const val = errData[field];
+        if (Array.isArray(val) && val.length > 0) {
+          return `${field === "non_field_errors" || field === "detail" || field === "error" || field === "message" ? "" : `${field}: `}${val[0]}`;
+        }
+        if (typeof val === "string" && val.trim()) {
+          return val;
+        }
+      }
+      const firstKey = Object.keys(errData)[0];
+      if (firstKey) {
+        const firstVal = errData[firstKey];
+        if (Array.isArray(firstVal) && firstVal.length > 0) {
+          return `${firstKey}: ${firstVal[0]}`;
+        }
+        if (typeof firstVal === "string") {
+          return `${firstKey}: ${firstVal}`;
+        }
+      }
+    }
+    return "Registration failed. Please verify your details and try again.";
+  };
+
   // handle submit
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setMessage("");
     clearAuthStorage();
 
     try {
-      const res = await api.post("/register/", formData);
-      console.log(res.data);
-      setMessage("🎉 Registration successful!");
-      setTimeout(() => navigate("/login"), 2000); // redirect to login page
+      const payload = {
+        full_name: formData.full_name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        contact: formData.contact.trim(),
+        password: formData.password,
+      };
+      const res = await api.post("/register/", payload);
+      if (res.data?.token) {
+        localStorage.setItem("token", res.data.token);
+      }
+      setMessage("🎉 Registration successful! Redirecting to login...");
+      setTimeout(() => navigate("/login"), 1500);
     } catch (error) {
-      console.error(error.response?.data);
-      const errData = error.response?.data;
-      const errDetail =
-        errData?.email?.[0] ||
-        errData?.password?.[0] ||
-        errData?.detail ||
-        errData?.error ||
-        "Registration failed. Please try again.";
-      setMessage(`❌ ${errDetail}`);
+      console.error("Registration error:", error.response?.data || error.message);
+      setMessage(`❌ ${extractErrorMessage(error)}`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -125,9 +175,10 @@ const Register = () => {
 
           <button
             type="submit"
-            className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition duration-300"
+            disabled={isSubmitting}
+            className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 disabled:bg-green-400 disabled:cursor-not-allowed transition duration-300"
           >
-            Register
+            {isSubmitting ? "Creating Account..." : "Register"}
           </button>
         </form>
 
